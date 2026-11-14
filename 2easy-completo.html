@@ -2581,6 +2581,7 @@ td.decide-cell{padding:12px 10px}
     : (d.message || padrao);
   /* webhook 1: registra/atualiza o titular e guarda o cliente_id */
   async function v3Titular(){
+    if(baseEncerrado()){ baseClienteId = null; return {ok:false, msg:ERRO_ENCERRADO}; }
     const d = await v3Post(V3_URL.titular, {
       nome:$('ckName').value.trim(), email:$('ckEmail').value.trim().toLowerCase(), telefone:telE164($('ckPhone').value),
       genero:$('ckSexo').value, data_nascimento:$('dobMain').value, zip:$('zip').value.trim(),
@@ -2592,6 +2593,7 @@ td.decide-cell{padding:12px 10px}
   }
   /* webhook 2: lista de dependentes do titular (vazia = só o titular; quem saiu fica marcado como removido no banco) */
   async function v3Dependentes(lista){
+    if(baseEncerrado()) return {ok:false, msg:ERRO_ENCERRADO, bloqueados:[]};
     const d = await v3Post(V3_URL.dependentes, {cliente_id:baseClienteId, email:$('ckEmail').value.trim().toLowerCase(), dependentes:lista});
     if(d && d.success) return {ok:true};
     return {ok:false, msg:v3Msg(d, ERRO_REGISTRO), bloqueados:(d && d.bloqueados) || []};
@@ -2600,10 +2602,7 @@ td.decide-cell{padding:12px 10px}
   const ocupa = (b, txt) => { b.dataset.rot = b.dataset.rot || b.textContent; b.disabled = true; b.textContent = txt; };
   const libera = b => { b.disabled = false; if(b.dataset.rot) b.textContent = b.dataset.rot; };
   /* Preços do Easy Doctors Base (tabela Plano do Supabase) — plano família vai até 4 pessoas */
-  const PRICE_BASE = {individual:'price_1SCteYGbfw1lxjkC8rdVqyce', familia:'price_1SCmotGbfw1lxjkCggettiPx'};
-  const MAX_PESSOAS_BASE = 4;
   const ERRO_JA_CLIENTE = 'Você já tem cadastro no Easy Doctors. Fale com um especialista para continuar.';
-  const ERRO_MAX_PESSOAS = 'O Easy Doctors Base atende até 4 pessoas. Fale com um especialista para incluir toda a família.';
   const ERRO_DOC = 'Informe o número do documento do titular no passo 1.';
   /* telefone no formato +DDI (o cadastro no Easy Doctors separa +1 / +55) */
   const telE164 = t => { const d=String(t||'').replace(/\D/g,''); if(!d) return ''; if(String(t).trim().startsWith('+')) return '+'+d; if(d.length===10) return '+1'+d; if(d.length===11 && d[0]==='1') return '+'+d; return '+'+d; };
@@ -2612,6 +2611,10 @@ td.decide-cell{padding:12px 10px}
   const ERRO_PAG = 'Não conseguimos abrir o pagamento agora. Tente de novo em instantes ou fale com um especialista.';
   const ERRO_REGISTRO = 'Não conseguimos registrar seus dados agora. Tente de novo em instantes ou fale com um especialista.';
   const ERRO_SEM_CLIENTE = 'Volte ao passo 1 e toque de novo em “Ver meu valor exato” para confirmar seus dados.';
+  /* (14/11) trava de data: a renovação agenda a 1ª cobrança para 01/01/2027 e o V3 recusa a partir dessa data -> o Base não registra nem abre o pagamento */
+  const BASE_LIMITE = Date.parse('2027-01-01T00:00:00Z');
+  const baseEncerrado = () => Date.now() >= BASE_LIMITE;
+  const ERRO_ENCERRADO = 'As inscrições do Easy Doctors Base com início em 1º de janeiro de 2027 foram encerradas. Fale com um especialista para continuar.';
   /* ===== Easy Doctors Plus · formulário de cartão =====
      Os dados vão para o n8n (/webhook/renovacao-cartao), que repassa ao CRM. */
   const CARTAO_URL = '/webhook/renovacao-cartao';
@@ -2686,6 +2689,7 @@ td.decide-cell{padding:12px 10px}
     const pagar='inicio'; /* página da renovação: sempre começa em janeiro (assinatura imediata é pela easydoctors.us) */
     const q=new URLSearchParams(location.search);
     const volta=st=>{ const u=new URL(location.href); u.searchParams.set('pagamento',st); u.searchParams.set('plano',current.opt.key); u.searchParams.set('quando',pagar); u.searchParams.set('inicio',$('ckStart').value); return u.toString(); };
+    if(baseEncerrado()){ errEl.textContent=ERRO_ENCERRADO; errEl.hidden=false; b.disabled=false; b.textContent=rotulo; return; }
     if(!baseClienteId){ errEl.textContent=ERRO_SEM_CLIENTE; errEl.hidden=false; b.disabled=false; b.textContent=rotulo; return; }
     const bp=basePreco();
     /* webhook 3 (V3): confere pessoas x preço no banco, cria o customer e o Checkout do Stripe (mode=setup, cobrança em 01/01/2027) */
@@ -2698,7 +2702,7 @@ td.decide-cell{padding:12px 10px}
     b.disabled=false; b.textContent=rotulo;
   }
   /* ===== Formulário que se adapta ao plano escolhido ===== */
-  /* modo: 'stripe' = Easy Doctors Base (v2 + Stripe, cobrança em 01/01) · 'crm' = demais planos (formulário do CRM, conta bancária) */
+  /* modo: 'stripe' = Easy Doctors Base (EasyDoctors V3 + Stripe, cobrança em 01/01) · 'crm' = demais planos (formulário do CRM, conta bancária) */
   const SAUDEMAX_URL = 'https://enroll.saude-max.com/elizalo#estimate';
   const FORMS = {
     base:        {modo:'stripe'},
@@ -2837,7 +2841,14 @@ td.decide-cell{padding:12px 10px}
     if(!r.ok){
       $('depErr').textContent = r.msg; $('depErr').hidden = false;
       /* marca o campo do e-mail recusado */
-      (r.bloqueados||[]).forEach(x=>{ const el=[...$('depList').querySelectorAll('[data-f="email"]')].find(i=>i.value.trim().toLowerCase()===String(x.email||'').toLowerCase()); if(el){ const f=el.closest('.field'); if(f) f.classList.add('bad'); } });
+      /* (14/11) o W2 devolve indice + campo ('email', 'documento' ou 'titular'): marca o campo certo do dependente certo; sem indice, acha pelo e-mail */
+      const cards=[...$('depList').querySelectorAll('.dep-card')];
+      (r.bloqueados||[]).forEach(x=>{
+        let card = Number.isInteger(x.indice) ? cards[x.indice] : null;
+        if(!card && x.email) card = cards.find(c=>{ const i=c.querySelector('[data-f="email"]'); return i && i.value.trim().toLowerCase()===String(x.email).toLowerCase(); });
+        const el = card && card.querySelector(x.campo==='documento' || x.campo==='titular' ? '[data-f="doc"]' : '[data-f="email"]');
+        if(el){ const f=el.closest('.field'); if(f) f.classList.add('bad'); }
+      });
       $('depErr').scrollIntoView({behavior:'smooth',block:'center'}); return;
     }
     baseDeps = n; calculaPreco();
