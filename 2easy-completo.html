@@ -85,6 +85,14 @@ h1{font-family:"Bricolage Grotesque";font-weight:800;font-size:clamp(32px,4.6vw,
 .ic.no{background:rgba(255,255,255,.12);color:#CFC8F5}
 .facts .dim{color:#CFC8F5}
 .plan-foot{margin-top:auto;font-size:13px;color:var(--mute)}
+.mk-aviso{background:var(--amber-soft);border:1.5px solid #F3C99B;border-left:5px solid var(--amber);border-radius:14px;padding:14px 16px;margin:0 0 18px;color:var(--ink)}
+.mk-aviso-tit{display:flex;gap:8px;align-items:center;font-weight:700;color:var(--amber);font-size:14.5px;margin:0 0 8px}
+.mk-aviso-tit .ic{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--amber);color:#fff;font-size:13px;font-weight:700}
+.mk-aviso-txt{font-size:14.5px;line-height:1.45;margin:0 0 10px}
+.mk-aviso-tel{display:inline-flex;gap:8px;align-items:center;background:#fff;border:1.5px solid var(--amber);color:var(--amber);border-radius:10px;padding:7px 12px;text-decoration:none;font-size:13px;margin:0 0 10px}
+.mk-aviso-tel b{font-family:"IBM Plex Mono",monospace;font-size:15px;color:var(--ink)}
+.mk-aviso-obs{font-size:13px;line-height:1.45;margin:0}
+@media (max-width:760px){.mk-aviso{padding:12px 13px;margin:12px 0 4px}.mk-aviso-txt,.mk-aviso-tit{font-size:13.5px}.mk-aviso-obs{font-size:12.5px}}
 .stamp{position:absolute;top:118px;right:22px;transform:rotate(-9deg);border:2.5px solid var(--amber);color:var(--amber);font-family:"IBM Plex Mono";font-weight:600;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:6px 10px;border-radius:8px;background:rgba(255,241,226,.9);text-align:center;line-height:1.3;pointer-events:none}
 
 .bridge{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
@@ -1538,6 +1546,12 @@ td.decide-cell{padding:12px 10px}
         <li><span class="ic">!</span>Dedutível e copays continuam valendo</li>
         <li><span class="ic">!</span>A partir de 2027, o status de estudante não dá direito ao subsídio</li>
       </ul>
+      <div class="mk-aviso" role="note" aria-label="Como cancelar a renovação automática">
+        <p class="mk-aviso-tit"><span class="ic">!</span>Atenção: evite a renovação automática sem subsídio</p>
+        <p class="mk-aviso-txt"><b>Se você não quiser manter este plano em 2027, o titular da apólice precisa ligar para o <span class="mk-av-nome">{{ $json.marketplace_nome || 'Marketplace do seu estado' }}</span> até 15 de dezembro e pedir o cancelamento da renovação. A 2Easy não consegue fazer esse cancelamento por você.</b></p>
+        {{ $json.marketplace_telefone ? ($json.marketplace_tel_link ? '<a class="mk-aviso-tel" href="tel:' + $json.marketplace_tel_link + '">Ligue <b>' + $json.marketplace_telefone + '</b></a>' : '<span class="mk-aviso-tel">Ligue <b>' + $json.marketplace_telefone + '</b></span>') : '' }}
+        <p class="mk-aviso-obs"><b>Se você não pedir o cancelamento, a seguradora pode renovar o plano automaticamente, com o valor integral da mensalidade.</b> Atendimento com tradutor em português.</p>
+      </div>
       <p class="plan-foot">Estimativa do plano equivalente em 2027. O preço final depende da sua aplicação no Marketplace.</p>
     </article>
 
