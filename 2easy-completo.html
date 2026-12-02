@@ -1840,7 +1840,7 @@ td.decide-cell{padding:12px 10px}
       <p class="keep-note">Um especialista licenciado olha a sua simulação com você e explica cada cobertura. A sua previsão fica salva aqui.</p>
       <div class="spec-btns">
         <a class="btn-primary" href="https://wa.me/18888862210?text=Ol%C3%A1%21" id="specWa">Chamar no WhatsApp</a>
-        <a class="spec-alt" href="tel:+18888862210">Ligar agora · (888) 886-2210</a>
+        <a class="spec-alt" id="specTel" href="tel:+18888862210">Ligar agora · (888) 886-2210</a>
       </div>
       <button class="keep-x" id="specX">Voltar para a minha simulação</button>
     </div>
@@ -2946,6 +2946,19 @@ td.decide-cell{padding:12px 10px}
     }catch(e){ return {ok:false, error:'rede'}; }
   }
   window.__portal = portal;
+  /* 02/12 (pedido do Luiz): o CRM precisa saber quem abriu o link, mesmo sem clicar em nada */
+  function telaAtual(){
+    if($('stDep') && $('stDep').classList.contains('active')) return 'etapa de dependentes';
+    const et = ['st1','st2','st3','st4'].findIndex(id=>$(id) && $(id).classList.contains('active'));
+    if(et===0) return 'etapa Seus dados';
+    if(et===1) return 'etapa Seu valor exato';
+    if(et===2) return 'tela de pagamento';
+    if(et===3) return 'tela final';
+    if($('sRes') && $('sRes').classList.contains('active')) return 'tela do resultado da simulacao';
+    return 'pagina inicial';
+  }
+  window.__tela = telaAtual;
+  portal('page_opened');   /* 1x por carregamento da pagina */
   let crmEstado='inicio';
   function crmReset(){ crmEstado='inicio'; $('crmForms').innerHTML=''; $('crmErr').hidden=true; $('crmGo').disabled=false; $('crmGo').hidden=false; $('crmGo').textContent='Continuar para o formulário →'; $('crmDone').hidden=true; $('crmDone').disabled=true; }
   /* 31/10 (Luiz): o botao de concluir so habilita depois que o cliente clicou no link do formulario/afiliada e 2 s depois */
@@ -3121,7 +3134,11 @@ td.decide-cell{padding:12px 10px}
     $('spec-t').textContent = (typeof plan==='string' && plan) ? 'Tire suas dúvidas sobre o '+plan+'.' : 'Tire sua dúvida agora, antes de decidir.'; specEl.classList.remove('done');specEl.classList.add('open');document.body.classList.add('lock');$('specWa').focus(); }
   const closeSpec=()=>{specEl.classList.remove('open'); if(!$('sheet').classList.contains('open')) document.body.classList.remove('lock');};
   document.querySelectorAll('[data-spec]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();openSpec();}));
-  window.openSpec=openSpec; $('specWa').addEventListener('click', () => { if(window.__portal) window.__portal('callback_request', {contact_method:'WhatsApp', message:'Portal 2027: pediu para falar com especialista' + (window.__plano ? ' (' + window.__plano + ')' : '')}); });
+  window.openSpec=openSpec;
+  /* 02/12: WhatsApp e telefone avisam o CRM, com a tela de onde o cliente pediu */
+  const pedeEspecialista = (metodo) => { if(window.__portal) window.__portal('callback_request', {contact_method: metodo, message:'Portal 2027: pediu para falar com especialista' + (window.__plano ? ' (' + window.__plano + ')' : '') + ' na ' + (window.__tela ? window.__tela() : 'pagina')}); };
+  $('specWa').addEventListener('click', () => pedeEspecialista('WhatsApp'));
+  if($('specTel')) $('specTel').addEventListener('click', () => pedeEspecialista('Phone'));
   $('specX').onclick=closeSpec; $('specBack').onclick=closeSpec;
   if($('specCb')) $('specCb').onclick=()=>specEl.classList.add('done'); /* o botão foi removido do HTML */
   specEl.addEventListener('click',e=>{if(e.target===specEl)closeSpec();});
